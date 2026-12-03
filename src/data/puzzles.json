@@ -1,0 +1,268 @@
+[
+  {
+    "id": "back-rank",
+    "kind": "mate",
+    "title": "The long corridor",
+    "theme": "Back rank",
+    "fen": "6k1/5ppp/8/8/8/8/8/4R1K1 w - - 0 1",
+    "mateIn": 1,
+    "hint": "His own pawns block the door. One rook move ends it."
+  },
+  {
+    "id": "last-rank",
+    "kind": "mate",
+    "title": "The last rank",
+    "theme": "Back rank",
+    "fen": "7k/5ppp/8/8/8/1Q6/8/6K1 w - - 0 1",
+    "mateIn": 1,
+    "hint": "The queen can reach the back rank. Nothing on the board can take her."
+  },
+  {
+    "id": "smothered",
+    "kind": "mate",
+    "title": "No way out",
+    "theme": "Smothered mate",
+    "fen": "6rk/6pp/8/6N1/8/1Q6/8/6K1 w - - 0 1",
+    "mateIn": 1,
+    "hint": "The knight has a square the king cannot guard."
+  },
+  {
+    "id": "arabian",
+    "kind": "mate",
+    "title": "Horse and rook",
+    "theme": "Arabian mate",
+    "fen": "7k/R7/5N2/8/8/8/8/6K1 w - - 0 1",
+    "mateIn": 1,
+    "hint": "The rook belongs on the seventh. The knight watches the corner."
+  },
+  {
+    "id": "anastasia",
+    "kind": "mate",
+    "title": "The quiet rook",
+    "theme": "Anastasia's mate",
+    "fen": "7r/4N1pk/8/8/8/8/K7/R7 w - - 0 1",
+    "mateIn": 1,
+    "hint": "Bring the rook across. The knight covers the corner square."
+  },
+  {
+    "id": "corner",
+    "kind": "mate",
+    "title": "A crowded corner",
+    "theme": "Corner mate",
+    "fen": "k7/p7/2K5/8/8/8/8/3R4 w - - 0 1",
+    "mateIn": 1,
+    "hint": "The king is hemmed in by his own pawn. The rook takes the eighth rank."
+  },
+  {
+    "id": "pawn-power",
+    "kind": "mate",
+    "title": "Pawn takes the stage",
+    "theme": "Pawn mate",
+    "fen": "7k/6pp/5K1P/8/2B5/8/8/8 w - - 0 1",
+    "mateIn": 1,
+    "hint": "The pawn on h6 can capture on g7. The king and bishop seal the corner."
+  },
+  {
+    "id": "queen-knight",
+    "kind": "mate",
+    "title": "The knight's shoulder",
+    "theme": "Queen & knight",
+    "fen": "7k/6pp/7Q/5N2/8/8/8/6K1 w - - 0 1",
+    "mateIn": 1,
+    "hint": "The queen lands beside the king, with the knight guarding her."
+  },
+  {
+    "id": "damiano",
+    "kind": "mate",
+    "title": "The bishop's cover",
+    "theme": "Dovetail mate",
+    "fen": "6k1/5ppp/6P1/7Q/1B6/8/8/6K1 w - - 0 1",
+    "mateIn": 1,
+    "hint": "Take the pawn on h7. The pawn on g6 guards the queen."
+  },
+  {
+    "id": "epaulette",
+    "kind": "mate",
+    "title": "Shoulders of stone",
+    "theme": "Epaulette mate",
+    "fen": "3rkr2/8/8/6Q1/1B6/8/8/6K1 w - - 0 1",
+    "mateIn": 1,
+    "hint": "The king's own rooks take away his shoulders. The queen takes the square between them."
+  },
+  {
+    "id": "greek-gift",
+    "kind": "mate",
+    "title": "The gift on h7",
+    "theme": "Supported queen",
+    "fen": "5bk1/5ppp/8/6NQ/8/3B4/8/6K1 w - - 0 1",
+    "mateIn": 1,
+    "hint": "The queen takes h7. The knight on g5 is her bodyguard."
+  },
+  {
+    "id": "smother-sac",
+    "kind": "mate",
+    "title": "The queen's invitation",
+    "theme": "Queen sacrifice",
+    "fen": "5r1k/6pp/7N/8/8/1Q6/8/6K1 w - - 0 1",
+    "mateIn": 2,
+    "hint": "Offer the queen on g8. The rook has to take, and the knight shuts the door."
+  },
+  {
+    "id": "opera",
+    "kind": "mate",
+    "title": "The opera game",
+    "theme": "Queen sacrifice",
+    "fen": "4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 0 16",
+    "mateIn": 2,
+    "source": "Morphy – Duke Karl & Count Isouard, Paris 1858",
+    "hint": "The queen goes to b8 and drags the knight away. The rook finishes on d8."
+  },
+  {
+    "id": "immortal",
+    "kind": "mate",
+    "title": "The immortal finish",
+    "theme": "Queen sacrifice",
+    "fen": "r1bk2nr/p2p1pNp/n2B4/1p1NP2P/6P1/3P1Q2/P1P1K3/q5b1 w - - 1 22",
+    "mateIn": 2,
+    "source": "Anderssen – Kieseritzky, London 1851",
+    "hint": "Give the queen on f6. The bishop delivers the last word."
+  },
+  {
+    "id": "knight-fork",
+    "kind": "tactic",
+    "title": "The knight's landing",
+    "theme": "Knight fork",
+    "fen": "6k1/5q2/8/5N2/8/8/8/R5K1 w - - 0 1",
+    "goal": "Win the queen",
+    "solution": [
+      "Nh6+",
+      "Nxf7"
+    ],
+    "replies": [
+      "Kf8"
+    ],
+    "hint": "Find a check that also touches the queen. The knight lands on the rim."
+  },
+  {
+    "id": "pinned-queen",
+    "kind": "tactic",
+    "title": "The pinned queen",
+    "theme": "Pin",
+    "fen": "4k3/3q4/8/1B6/8/8/8/6KR w - - 0 1",
+    "goal": "Win the queen",
+    "solution": [
+      "Bxd7+"
+    ],
+    "replies": [],
+    "hint": "The queen and king share a diagonal. The bishop can take the lady."
+  },
+  {
+    "id": "through-the-king",
+    "kind": "tactic",
+    "title": "Through the king",
+    "theme": "Skewer",
+    "fen": "7q/6k1/8/8/8/8/3B4/R5K1 w - - 0 1",
+    "goal": "Win the queen",
+    "solution": [
+      "Bc3+",
+      "Bxh8"
+    ],
+    "replies": [
+      "Kg6"
+    ],
+    "hint": "Check the king on the long diagonal. The queen is hiding behind him."
+  },
+  {
+    "id": "revealed-rook",
+    "kind": "tactic",
+    "title": "The revealed rook",
+    "theme": "Discovered attack",
+    "fen": "4k3/7q/8/8/4B3/8/8/4R1K1 w - - 0 1",
+    "goal": "Win the queen",
+    "solution": [
+      "Bxh7+"
+    ],
+    "replies": [],
+    "hint": "The bishop can take the queen and uncover the rook's check at the same time."
+  },
+  {
+    "id": "counting-game",
+    "kind": "tactic",
+    "title": "The counting game",
+    "theme": "Exchange tactic",
+    "fen": "3q2k1/3r1ppp/8/8/6Q1/8/8/3R2K1 w - - 0 1",
+    "goal": "Win a rook",
+    "solution": [
+      "Qxd7",
+      "Rxd7"
+    ],
+    "replies": [
+      "Qxd7"
+    ],
+    "alternates": [
+      {
+        "solution": [
+          "Rxd7",
+          "Qxd7"
+        ],
+        "replies": [
+          "Qxd7"
+        ]
+      }
+    ],
+    "hint": "The rook on d7 is defended only by the queen. Take it, and count the exchanges."
+  },
+  {
+    "id": "queen-fork",
+    "kind": "tactic",
+    "title": "The queen's fork",
+    "theme": "Queen fork",
+    "fen": "6k1/8/2r5/8/4Q3/8/8/6K1 w - - 0 1",
+    "goal": "Win a rook",
+    "solution": [
+      "Qe8+",
+      "Qxc6"
+    ],
+    "replies": [
+      "Kh7"
+    ],
+    "alternates": [
+      {
+        "solution": [
+          "Qxc6"
+        ],
+        "replies": []
+      }
+    ],
+    "hint": "A check on the back rank also eyes the rook on c6."
+  },
+  {
+    "id": "last-pawn",
+    "kind": "tactic",
+    "title": "The last pawn",
+    "theme": "Promotion",
+    "fen": "r5k1/1P6/8/8/8/8/8/6K1 w - - 0 1",
+    "goal": "Promote and win a rook",
+    "solution": [
+      "bxa8=Q+"
+    ],
+    "replies": [],
+    "hint": "The pawn on b7 can take the rook on a8, and become a queen with check."
+  },
+  {
+    "id": "black-knight-fork",
+    "kind": "tactic",
+    "title": "A fork in the dark",
+    "theme": "Knight fork",
+    "fen": "1k5r/8/8/8/2n5/8/2Q5/1K6 b - - 0 1",
+    "goal": "Win the queen",
+    "solution": [
+      "Na3+",
+      "Nxc2"
+    ],
+    "replies": [
+      "Kc1"
+    ],
+    "hint": "The knight on c4 can check the king and touch the queen. The rim square does both."
+  }
+]
