@@ -119,6 +119,7 @@ export default function PostGameReview({
   const moments = review.moves.filter(
     (move) => move.color === playerColor && GRADED.includes(move.moveClass),
   );
+  const moveCount = Math.ceil(review.moves.length / 2);
 
   return (
     <section className="postgame" aria-labelledby="postgame-title">
@@ -170,8 +171,7 @@ export default function PostGameReview({
         <div className="grev-block-head">
           <p className="eyebrow">Move by move</p>
           <span className="grev-hint">
-            {review.moves.length}{" "}
-            {review.moves.length === 1 ? "move" : "moves"}
+            {moveCount} {moveCount === 1 ? "move" : "moves"}
           </span>
         </div>
         <MoveGrid moves={review.moves} />
