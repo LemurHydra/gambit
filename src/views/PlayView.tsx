@@ -10,6 +10,7 @@ import BotPicker from "../components/BotPicker";
 import MaterialTray from "../components/MaterialTray";
 import PostGameReview from "../components/PostGameReview";
 import PromotionDialog from "../components/PromotionDialog";
+import ResultDialog from "../components/ResultDialog";
 import { UndoIcon } from "../components/icons";
 import type { BotId } from "../engine/search";
 import { botProfile } from "../lib/bots";
@@ -30,7 +31,7 @@ import {
   type GameRecord,
   type RecordOutcome,
 } from "../lib/record";
-import { buildGameReview, type ReviewFinding } from "../lib/review";
+import { buildGameReview } from "../lib/review";
 import { useBot } from "../lib/useBot";
 
 interface MoveRow {
@@ -49,6 +50,7 @@ export default function PlayView() {
     from: string;
     to: string;
   } | null>(null);
+  const [resultDismissed, setResultDismissed] = useState(false);
   const [reviewRetry, setReviewRetry] = useState<{
     moveNumber: number;
   } | null>(null);
@@ -67,6 +69,9 @@ export default function PlayView() {
   const gameOver = game.chess.isGameOver();
   const inCheck = game.chess.isCheck();
   const result = resultOf(game, playerColor, botInfo.name);
+  const resultKey = result
+    ? `${result.reason}:${result.title}:${result.detail}`
+    : null;
   const review = useMemo(
     () => (gameOver ? buildGameReview(game, playerColor) : null),
     [game, gameOver, playerColor],
@@ -105,6 +110,10 @@ export default function PlayView() {
     }
     hadPromotion.current = pendingPromotion !== null;
   }, [pendingPromotion]);
+
+  useEffect(() => {
+    if (resultKey) setResultDismissed(false);
+  }, [resultKey]);
 
   useEffect(() => {
     if (!result || countedOutcome.current || reviewPractice.current) return;
@@ -215,6 +224,7 @@ export default function PlayView() {
   function startNewGame(nextColor: Color = playerColor) {
     countedOutcome.current = null;
     reviewPractice.current = false;
+    setResultDismissed(false);
     setReviewRetry(null);
     setPlayerColor(nextColor);
     setGame(newGame());
@@ -222,17 +232,13 @@ export default function PlayView() {
     setThinking(false);
   }
 
-  function retryFromReview(finding: ReviewFinding) {
-    if (finding.color !== playerColor) return;
-    const next = buildGame(
-      game.startFen,
-      game.inputs.slice(0, finding.moveIndex),
-    );
+  function retryFromReview(moveIndex: number) {
+    const next = buildGame(game.startFen, game.inputs.slice(0, moveIndex));
     if (next.chess.turn() !== playerColor) return;
 
     reviewPractice.current = true;
     countedOutcome.current = null;
-    setReviewRetry({ moveNumber: finding.moveNumber });
+    setReviewRetry({ moveNumber: Math.floor(moveIndex / 2) + 1 });
     setPendingPromotion(null);
     setThinking(false);
     setGame(next);
@@ -521,6 +527,20 @@ export default function PlayView() {
             onRetry={retryFromReview}
           />
         </div>
+      ) : null}
+
+      {result && !resultDismissed ? (
+        <ResultDialog
+          result={result}
+          review={review}
+          botName={botInfo.name}
+          onClose={() => setResultDismissed(true)}
+          onReview={() => {
+            setResultDismissed(true);
+            window.setTimeout(showReview, 60);
+          }}
+          onNewGame={() => startNewGame()}
+        />
       ) : null}
     </section>
   );
