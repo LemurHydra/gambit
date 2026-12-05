@@ -168,6 +168,13 @@ export interface GameResult {
   title: string;
   detail: string;
   outcome: "win" | "loss" | "draw";
+  reason:
+    | "checkmate"
+    | "stalemate"
+    | "material"
+    | "repetition"
+    | "fifty"
+    | "draw";
 }
 
 export function resultOf(
@@ -186,12 +193,14 @@ export function resultOf(
         title: "You win.",
         detail: `Checkmate on move ${moveNumber}.`,
         outcome: "win",
+        reason: "checkmate",
       };
     }
     return {
       title: `${opponentName} wins.`,
       detail: `Checkmate on move ${moveNumber}. Line up another.`,
       outcome: "loss",
+      reason: "checkmate",
     };
   }
 
@@ -200,6 +209,7 @@ export function resultOf(
       title: "Draw.",
       detail: "Stalemate — no legal moves, no check.",
       outcome: "draw",
+      reason: "stalemate",
     };
   }
   if (chess.isInsufficientMaterial()) {
@@ -207,6 +217,7 @@ export function resultOf(
       title: "Draw.",
       detail: "Insufficient material left to mate.",
       outcome: "draw",
+      reason: "material",
     };
   }
   if (chess.isThreefoldRepetition()) {
@@ -214,12 +225,23 @@ export function resultOf(
       title: "Draw.",
       detail: "Threefold repetition.",
       outcome: "draw",
+      reason: "repetition",
     };
   }
   if (chess.isDrawByFiftyMoves()) {
-    return { title: "Draw.", detail: "Fifty-move rule.", outcome: "draw" };
+    return {
+      title: "Draw.",
+      detail: "Fifty-move rule.",
+      outcome: "draw",
+      reason: "fifty",
+    };
   }
-  return { title: "Draw.", detail: "The game is drawn.", outcome: "draw" };
+  return {
+    title: "Draw.",
+    detail: "The game is drawn.",
+    outcome: "draw",
+    reason: "draw",
+  };
 }
 
 export function pieceName(type: PieceType): string {
