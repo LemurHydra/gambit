@@ -45,6 +45,12 @@ export const MOVE_CLASS_ORDER: MoveClass[] = [
   "blunder",
 ];
 
+/** Grades that count as a losing move for the player. */
+const LOSING: MoveClass[] = ["mistake", "miss", "blunder"];
+
+/** Grades worth letting the player rewind to. */
+export const RETRYABLE: MoveClass[] = ["inaccuracy", ...LOSING];
+
 export const MOVE_CLASS_META: Record<MoveClass, MoveClassMeta> = {
   brilliant: { label: "Brilliant", mark: "!!" },
   great: { label: "Great", mark: "!" },
@@ -68,35 +74,31 @@ export interface MoveReport {
   before: number;
   /** Evaluation after the move as played, from the player's side. */
   after: number;
-  /** How much the evaluation moved for the player. */
-  change: number;
-  /** Centipawns the mover gave up against the best move. */
-  loss: number;
   /** Win probability, in percent, the mover gave up. */
   drop: number;
   accuracy: number;
   bestSan: string | null;
-  sacrifice: number;
-}
-
-export interface ReviewFinding extends MoveReport {
-  replySan: string | null;
+  /** Position after the move, so the review board can be stepped through. */
+  fenAfter: string;
+  playedFrom: string;
+  playedTo: string;
+  /** The engine's preferred move, as squares, when there was one. */
+  bestFrom: string | null;
+  bestTo: string | null;
 }
 
 export interface SideReport {
-  color: Color;
-  accuracy: number;
+  /** Null when the side had no graded moves to average. */
+  accuracy: number | null;
   counts: Record<MoveClass, number>;
-  moves: MoveReport[];
 }
 
 export interface GameReview {
   player: SideReport;
   opponent: SideReport;
   moves: MoveReport[];
-  mistake: ReviewFinding | null;
-  turningPoint: ReviewFinding | null;
-  retryPoint: ReviewFinding | null;
+  mistake: MoveReport | null;
+  turningPoint: MoveReport | null;
 }
 
 interface RootScore {
@@ -136,9 +138,20 @@ function ordered(moves: Move[]): Move[] {
   return [...moves].sort((a, b) => moveOrderScore(b) - moveOrderScore(a));
 }
 
-/** Static evaluation of the position a move leads to, from the mover's side. */
-function staticAfter(move: Move): number {
+/**
+ * Static evaluation of the position a move leads to, from the mover's side.
+ * Spotting a mate threat costs a move generation per legal reply, so callers
+ * ask for it only where a grade depends on it.
+ */
+function staticAfter(move: Move, mateAware = false): number {
   const next = new Chess(move.after);
+  if (next.isCheckmate()) return MATE_SCORE;
+  if (next.isGameOver()) return 0;
+  if (mateAware) {
+    for (const reply of next.moves({ verbose: true })) {
+      if (reply.san.includes("#")) return -MATE_SCORE + 100;
+    }
+  }
   return -sideEval(next);
 }
 
@@ -170,9 +183,22 @@ function quiescence(
   }
 
   const moves = chess.moves({ verbose: true });
-  const candidates = inCheck
-    ? moves
-    : moves.filter((move) => move.captured || move.promotion);
+  let candidates: Move[];
+  if (inCheck) {
+    candidates = moves;
+  } else if (depth === 0) {
+    // Quiet checks have to be in the first reply, otherwise a mate threat like
+    // Qh4# after g4 is invisible and the move that allowed it looks harmless.
+    candidates = moves.filter(
+      (move) =>
+        move.captured ||
+        move.promotion ||
+        move.san.includes("+") ||
+        move.san.includes("#"),
+    );
+  } else {
+    candidates = moves.filter((move) => move.captured || move.promotion);
+  }
   if (!candidates.length) return alpha;
 
   for (const move of ordered(candidates)) {
@@ -185,15 +211,21 @@ function quiescence(
   return alpha;
 }
 
+interface PositionScores {
+  scores: RootScore[];
+  /** False when at least one move was scored without searching it. */
+  exact: boolean;
+}
+
 /**
  * Scores every legal move at one position, best first, from the side to move.
  * Positions that run out of time fall back to a static read so the comparison
  * between the played move and the best move stays consistent.
  */
-function scorePosition(chess: Chess, budget: number): RootScore[] {
+function scorePosition(chess: Chess, budget: number): PositionScores {
   const moves = chess.moves({ verbose: true });
-  if (!moves.length) return [];
-  if (budget <= 2) return staticScores(moves);
+  if (!moves.length) return { scores: [], exact: true };
+  if (budget <= 2) return { scores: staticScores(moves), exact: false };
 
   const rootFen = chess.fen();
   const clock: Clock = { deadline: performance.now() + budget, nodes: 0 };
@@ -219,7 +251,7 @@ function scorePosition(chess: Chess, budget: number): RootScore[] {
   }
 
   results.sort((a, b) => b.score - a.score);
-  return results;
+  return { scores: results, exact: !timedOut };
 }
 
 /**
@@ -294,7 +326,7 @@ function isBookMove(history: string[]): boolean {
   if (history.length > BOOK_PLIES) return false;
   return BOOK_LINES.some(
     (line) =>
-      line.length > history.length &&
+      line.length >= history.length &&
       history.every((san, index) => line[index] === san),
   );
 }
@@ -340,27 +372,19 @@ function emptyCounts(): Record<MoveClass, number> {
 }
 
 function sideReport(color: Color, reports: MoveReport[]): SideReport {
-  const moves = reports.filter((report) => report.color === color);
   const counts = emptyCounts();
-  for (const move of moves) counts[move.moveClass] += 1;
+  const accuracies: number[] = [];
+
+  for (const move of reports) {
+    if (move.color !== color) continue;
+    counts[move.moveClass] += 1;
+    if (move.moveClass !== "book") accuracies.push(move.accuracy);
+  }
 
   return {
-    color,
-    moves,
     counts,
-    accuracy: sideAccuracy(
-      moves
-        .filter((move) => move.moveClass !== "book")
-        .map((move) => move.accuracy),
-    ),
+    accuracy: accuracies.length ? sideAccuracy(accuracies) : null,
   };
-}
-
-function replySan(reports: MoveReport[], moveIndex: number): string | null {
-  const next = reports.find((report) => report.moveIndex === moveIndex + 1);
-  const played = reports.find((report) => report.moveIndex === moveIndex);
-  if (!next || !played) return null;
-  return next.color !== played.color ? next.san : null;
 }
 
 /**
@@ -386,7 +410,7 @@ export function buildGameReview(
       POSITION_BUDGET_MS,
       hardStop - performance.now(),
     );
-    const scored = scorePosition(board, budget);
+    const { scores, exact } = scorePosition(board, budget);
 
     let played: Move;
     try {
@@ -396,17 +420,35 @@ export function buildGameReview(
     }
 
     const fallback = -sideEval(board);
-    const best = scored[0] ?? null;
-    const entry = scored.find((candidate) => sameMove(candidate.move, played));
+    const playedAware = exact ? fallback : staticAfter(played, true);
+    let ranked = scores;
+    if (!exact && playedAware <= -MATE_SCORE + 1_000) {
+      // Only a move that hands over mate needs the reply scan, and the cheap
+      // ordering cannot see it, so this rare position gets rescanned in full.
+      ranked = scores
+        .map((candidate) => ({
+          move: candidate.move,
+          score: sameMove(candidate.move, played)
+            ? playedAware
+            : staticAfter(candidate.move, true),
+        }))
+        .sort((a, b) => b.score - a.score);
+    }
+
+    const best = ranked[0] ?? null;
+    const entry = ranked.find((candidate) => sameMove(candidate.move, played));
     const bestScore = best ? best.score : fallback;
     const playedScore = entry ? entry.score : fallback;
 
     const loss = Math.max(0, bestScore - playedScore);
-    const beforeWin = winProbability(bestScore);
-    const afterWin = winProbability(playedScore);
-    const drop = Math.max(0, beforeWin - afterWin);
+    const drop = Math.max(
+      0,
+      winProbability(bestScore) - winProbability(playedScore),
+    );
     const secondGap =
-      scored.length > 1 ? beforeWin - winProbability(scored[1].score) : 0;
+      ranked.length > 1
+        ? winProbability(bestScore) - winProbability(ranked[1].score)
+        : 0;
     const isBest = best !== null && sameMove(best.move, played);
     const sacrifice = isBest ? exchangeGain(board, played.to, 0) : 0;
 
@@ -432,12 +474,14 @@ export function buildGameReview(
       }),
       before: playerBefore,
       after: playerAfter,
-      change: playerAfter - playerBefore,
-      loss,
       drop,
       accuracy: moveAccuracy(drop),
       bestSan: best && !isBest ? best.move.san : null,
-      sacrifice,
+      fenAfter: played.after,
+      playedFrom: played.from,
+      playedTo: played.to,
+      bestFrom: best ? best.move.from : null,
+      bestTo: best ? best.move.to : null,
     });
   }
 
@@ -446,44 +490,27 @@ export function buildGameReview(
   const player = playerColor === "w" ? white : black;
   const opponent = playerColor === "w" ? black : white;
 
-  let mistake: ReviewFinding | null = null;
-  for (const report of reports) {
-    if (report.color !== playerColor) continue;
-    if (
-      report.moveClass !== "mistake" &&
-      report.moveClass !== "miss" &&
-      report.moveClass !== "blunder"
-    ) {
-      continue;
-    }
-    if (!mistake || report.drop > mistake.drop) {
-      mistake = { ...report, replySan: replySan(reports, report.moveIndex) };
-    }
-  }
+  const mistakes = reports.filter(
+    (report) =>
+      report.color === playerColor && LOSING.includes(report.moveClass),
+  );
+  const mistake = mistakes.reduce<MoveReport | null>(
+    (worst, report) => (!worst || report.drop > worst.drop ? report : worst),
+    null,
+  );
 
-  const turning = reports.length
-    ? [...reports].sort(
-        (a, b) => Math.abs(b.change) - Math.abs(a.change),
-      )[0]
-    : null;
-  const lastPlayer = [...reports]
-    .reverse()
-    .find((report) => report.color === playerColor);
-  const retryBase = mistake ?? lastPlayer ?? null;
+  const turning = reports.reduce<MoveReport | null>(
+    (widest, report) =>
+      Math.abs(report.after - report.before) >= MIN_SWING &&
+      (!widest ||
+        Math.abs(report.after - report.before) >
+          Math.abs(widest.after - widest.before))
+        ? report
+        : widest,
+    null,
+  );
 
-  return {
-    player,
-    opponent,
-    moves: reports,
-    mistake,
-    turningPoint:
-      turning && Math.abs(turning.change) >= MIN_SWING
-        ? { ...turning, replySan: null }
-        : null,
-    retryPoint: retryBase
-      ? { ...retryBase, replySan: replySan(reports, retryBase.moveIndex) }
-      : null,
-  };
+  return { player, opponent, moves: reports, mistake, turningPoint: turning };
 }
 
 export function formatEval(score: number): string {
@@ -494,11 +521,8 @@ export function formatEval(score: number): string {
   return `${pawns > 0 ? "+" : ""}${pawns.toFixed(1)}`;
 }
 
-export function formatSwing(score: number): string {
-  if (Math.abs(score) >= MATE_SCORE - 1_000) return "mate";
-  return `${(Math.abs(score) / 100).toFixed(1)} ${
-    Math.abs(score) / 100 === 1 ? "pawn" : "pawns"
-  }`;
+export function formatAccuracy(accuracy: number | null): string {
+  return accuracy === null ? "—" : accuracy.toFixed(1);
 }
 
 export function moveLabel(move: MoveReport): string {
