@@ -27,6 +27,8 @@ interface BoardProps {
   interactive: boolean;
   onMove: (from: string, to: string) => void;
   overlay?: ReactNode;
+  /** An arrow drawn over the pieces, used by the game review. */
+  arrow?: { from: string; to: string } | null;
 }
 
 interface DragCandidate {
@@ -63,6 +65,7 @@ export default function Board({
   interactive,
   onMove,
   overlay,
+  arrow,
 }: BoardProps) {
   const boardRef = useRef<HTMLDivElement | null>(null);
   const dragCandidate = useRef<DragCandidate | null>(null);
@@ -91,6 +94,41 @@ export default function Board({
       ),
     [displayFiles, displayRanks],
   );
+
+  const arrowShape = useMemo(() => {
+    if (!arrow) return null;
+
+    const center = (square: string) => {
+      const col = displayFiles.indexOf(square[0]);
+      const row = displayRanks.indexOf(Number(square[1]));
+      if (col < 0 || row < 0) return null;
+      return { x: col + 0.5, y: row + 0.5 };
+    };
+
+    const start = center(arrow.from);
+    const end = center(arrow.to);
+    if (!start || !end) return null;
+
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const length = Math.hypot(dx, dy) || 1;
+    const ux = dx / length;
+    const uy = dy / length;
+    const head = 0.42;
+    const half = 0.21;
+    const baseX = end.x - ux * head;
+    const baseY = end.y - uy * head;
+
+    return {
+      x1: start.x + ux * 0.3,
+      y1: start.y + uy * 0.3,
+      x2: baseX,
+      y2: baseY,
+      head: `${end.x},${end.y} ${baseX - uy * half},${baseY + ux * half} ${
+        baseX + uy * half
+      },${baseY - ux * half}`,
+    };
+  }, [arrow, displayFiles, displayRanks]);
 
   const targets = useMemo(() => {
     const map = new Map<string, boolean>();
@@ -369,6 +407,23 @@ export default function Board({
           </div>
         );
       })}
+
+      {arrowShape ? (
+        <svg
+          className="board-arrows"
+          viewBox="0 0 8 8"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <line
+            x1={arrowShape.x1}
+            y1={arrowShape.y1}
+            x2={arrowShape.x2}
+            y2={arrowShape.y2}
+          />
+          <polygon points={arrowShape.head} />
+        </svg>
+      ) : null}
 
       {drag && (
         <div
