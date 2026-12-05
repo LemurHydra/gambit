@@ -1,112 +1,121 @@
-import type { Color } from "../lib/chess";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
+import { Chess } from "chess.js";
+import Board from "./Board";
+import { kingSquare, piecesFromFen, type Color } from "../lib/chess";
 import {
   MOVE_CLASS_META,
   MOVE_CLASS_ORDER,
+  RETRYABLE,
+  formatAccuracy,
   formatEval,
   moveLabel,
   type GameReview,
   type MoveClass,
   type MoveReport,
-  type ReviewFinding,
-  type SideReport,
 } from "../lib/review";
+import MoveBadge from "./MoveBadge";
 import "../review.css";
 
 interface PostGameReviewProps {
   review: GameReview;
   playerColor: Color;
   botName: string;
-  onRetry: (finding: ReviewFinding) => void;
+  onRetry: (moveIndex: number) => void;
 }
 
-const GRADED: MoveClass[] = [
-  "brilliant",
-  "great",
-  "inaccuracy",
-  "mistake",
-  "miss",
-  "blunder",
-];
-
-const RETRYABLE: MoveClass[] = ["inaccuracy", "mistake", "miss", "blunder"];
-
-const ANNOTATION: Record<MoveClass, string> = {
+/** The grades worth calling out in "Your moments", with the line shown for each. */
+const MOMENT_COPY: Partial<Record<MoveClass, string>> = {
   brilliant: "A sacrifice that pays off.",
   great: "The only move that holds the position together.",
-  book: "A known opening move.",
-  best: "The engine's first choice.",
-  excellent: "Nearly the best move on the board.",
-  good: "A sound, ordinary move.",
   inaccuracy: "A little loose — the position loosens its grip.",
   mistake: "This lets the position slip away.",
   miss: "A winning continuation was on the board.",
   blunder: "This one changes the game.",
 };
 
-function MoveBadge({
-  moveClass,
-  small,
+function MoveCell({
+  move,
+  active,
+  onSelect,
 }: {
-  moveClass: MoveClass;
-  small?: boolean;
+  move: MoveReport | undefined;
+  active: boolean;
+  onSelect: (index: number) => void;
 }) {
+  if (!move) return <span className="grev-move-cell" />;
+
   return (
-    <span
-      className={`grev-badge grev-badge--${moveClass}${
-        small ? " grev-badge--sm" : ""
-      }`}
-      aria-hidden="true"
+    <button
+      type="button"
+      className={`grev-move-cell${active ? " is-active" : ""}`}
+      onClick={() => onSelect(move.moveIndex)}
+      aria-current={active ? "true" : undefined}
+      aria-label={`${moveLabel(move)}, ${MOVE_CLASS_META[move.moveClass].label}`}
     >
-      {MOVE_CLASS_META[moveClass].mark}
-    </span>
+      <MoveBadge moveClass={move.moveClass} small />
+      <span className="grev-move-san">{move.san}</span>
+    </button>
   );
 }
 
-function accuracyText(side: SideReport): string {
-  return side.moves.length ? side.accuracy.toFixed(1) : "—";
-}
+function MoveGrid({
+  moves,
+  activeIndex,
+  onSelect,
+}: {
+  moves: MoveReport[];
+  activeIndex: number;
+  onSelect: (index: number) => void;
+}) {
+  const listRef = useRef<HTMLDivElement | null>(null);
 
-function MoveGrid({ moves }: { moves: MoveReport[] }) {
-  const rows: {
-    number: number;
-    white: MoveReport | undefined;
-    black: MoveReport | undefined;
-  }[] = [];
+  useEffect(() => {
+    // Scroll only the move list, never the page, so stepping through a game
+    // cannot yank the view away from the board.
+    const list = listRef.current;
+    const active = list?.querySelector<HTMLElement>(".grev-move-cell.is-active");
+    if (!list || !active) return;
 
+    const top = active.offsetTop - list.offsetTop;
+    const bottom = top + active.offsetHeight;
+    if (top < list.scrollTop) {
+      list.scrollTop = top;
+    } else if (bottom > list.scrollTop + list.clientHeight) {
+      list.scrollTop = bottom - list.clientHeight;
+    }
+  }, [activeIndex]);
+
+  const rows: { number: number; cells: (MoveReport | undefined)[] }[] = [];
   for (let index = 0; index < moves.length; index += 2) {
     rows.push({
       number: moves[index].moveNumber,
-      white: moves[index],
-      black: moves[index + 1],
+      cells: [moves[index], moves[index + 1]],
     });
   }
 
   return (
-    <div className="grev-movelist">
+    <div className="grev-movelist" ref={listRef}>
       {rows.map((row) => (
         <div className="grev-move-row" key={row.number}>
           <span className="grev-move-number">{row.number}</span>
-          {[row.white, row.black].map((move, slot) =>
-            move ? (
-              <span className="grev-move-cell" key={`${row.number}-${slot}`}>
-                <MoveBadge moveClass={move.moveClass} small />
-                <span className="grev-move-san">{move.san}</span>
-                <span className="sr-only">
-                  {MOVE_CLASS_META[move.moveClass].label}
-                </span>
-              </span>
-            ) : (
-              <span className="grev-move-cell" key={`${row.number}-${slot}`} />
-            ),
-          )}
+          {row.cells.map((move, slot) => (
+            <MoveCell
+              key={slot}
+              move={move}
+              active={move?.moveIndex === activeIndex}
+              onSelect={onSelect}
+            />
+          ))}
         </div>
       ))}
     </div>
   );
-}
-
-function toFinding(move: MoveReport): ReviewFinding {
-  return { ...move, replySan: null };
 }
 
 export default function PostGameReview({
@@ -115,11 +124,49 @@ export default function PostGameReview({
   botName,
   onRetry,
 }: PostGameReviewProps) {
-  const { player, opponent, turningPoint } = review;
-  const moments = review.moves.filter(
-    (move) => move.color === playerColor && GRADED.includes(move.moveClass),
+  const { player, opponent, moves, mistake, turningPoint } = review;
+  const moments = moves.filter(
+    (move) => move.color === playerColor && MOMENT_COPY[move.moveClass],
   );
-  const moveCount = Math.ceil(review.moves.length / 2);
+  const moveCount = Math.ceil(moves.length / 2);
+
+  const [activeIndex, setActiveIndex] = useState(
+    mistake ? mistake.moveIndex : Math.max(0, moves.length - 1),
+  );
+  const activeMove = moves[activeIndex];
+  const activeChess = useMemo(
+    () => (activeMove ? new Chess(activeMove.fenAfter) : null),
+    [activeMove],
+  );
+  const activePieces = useMemo(
+    () => (activeMove ? piecesFromFen(activeMove.fenAfter) : []),
+    [activeMove],
+  );
+
+  const checkSquare =
+    activeChess && activeChess.isCheck() ? kingSquare(activeChess) : null;
+
+  const bestArrow =
+    activeMove?.bestFrom &&
+    activeMove.bestTo &&
+    (activeMove.bestFrom !== activeMove.playedFrom ||
+      activeMove.bestTo !== activeMove.playedTo)
+      ? { from: activeMove.bestFrom, to: activeMove.bestTo }
+      : null;
+
+  function step(delta: number) {
+    setActiveIndex((current) =>
+      Math.min(moves.length - 1, Math.max(0, current + delta)),
+    );
+  }
+
+  function handleBoardKeys(event: ReactKeyboardEvent<HTMLDivElement>) {
+    const delta =
+      event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
+    if (!delta) return;
+    event.preventDefault();
+    step(delta);
+  }
 
   return (
     <section className="postgame" aria-labelledby="postgame-title">
@@ -139,13 +186,17 @@ export default function PostGameReview({
         <div className="grev-sheet-top">
           <div className="grev-side">
             <span className="grev-name">You</span>
-            <strong className="grev-accuracy">{accuracyText(player)}</strong>
+            <strong className="grev-accuracy">
+              {formatAccuracy(player.accuracy)}
+            </strong>
             <span className="grev-caption">accuracy</span>
           </div>
           <span className="grev-vs">vs</span>
           <div className="grev-side grev-side--right">
             <span className="grev-name">{botName}</span>
-            <strong className="grev-accuracy">{accuracyText(opponent)}</strong>
+            <strong className="grev-accuracy">
+              {formatAccuracy(opponent.accuracy)}
+            </strong>
             <span className="grev-caption">accuracy</span>
           </div>
         </div>
@@ -174,7 +225,96 @@ export default function PostGameReview({
             {moveCount} {moveCount === 1 ? "move" : "moves"}
           </span>
         </div>
-        <MoveGrid moves={review.moves} />
+
+        {activeMove && activeChess ? (
+          <div
+            className="grev-player"
+            tabIndex={0}
+            role="group"
+            aria-label="Review board — use the arrow keys to step through moves"
+            onKeyDown={handleBoardKeys}
+          >
+            <div className="grev-player-board">
+              <Board
+                pieces={activePieces}
+                orientation={playerColor}
+                turn={activeChess.turn()}
+                legalMoves={[]}
+                lastMove={{
+                  from: activeMove.playedFrom,
+                  to: activeMove.playedTo,
+                }}
+                checkSquare={checkSquare}
+                interactive={false}
+                onMove={() => {}}
+                arrow={bestArrow}
+              />
+            </div>
+
+            <div className="grev-player-side">
+              <p className="eyebrow">
+                {activeMove.color === playerColor
+                  ? "Your move"
+                  : `${botName}'s move`}
+              </p>
+              <p className="grev-player-move">
+                <MoveBadge moveClass={activeMove.moveClass} />
+                <strong>{moveLabel(activeMove)}</strong>
+                <span className="grev-player-class">
+                  {MOVE_CLASS_META[activeMove.moveClass].label}
+                </span>
+              </p>
+              <p className="grev-player-best">
+                {activeMove.bestSan ? (
+                  <>
+                    Best was <strong>{activeMove.bestSan}</strong>
+                    {bestArrow ? " — the arrow on the board." : "."}
+                  </>
+                ) : (
+                  "You found the best move."
+                )}
+              </p>
+              <p className="grev-player-eval">
+                {formatEval(activeMove.before)}
+                <span className="grev-arrow" aria-hidden="true">
+                  →
+                </span>
+                {formatEval(activeMove.after)}
+                <em>from your side</em>
+              </p>
+              <div className="grev-nav">
+                <button
+                  type="button"
+                  onClick={() => step(-1)}
+                  disabled={activeIndex === 0}
+                  aria-label="Previous move"
+                >
+                  ←
+                </button>
+                <span className="grev-nav-count">
+                  {activeIndex + 1} / {moves.length}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => step(1)}
+                  disabled={activeIndex === moves.length - 1}
+                  aria-label="Next move"
+                >
+                  →
+                </button>
+              </div>
+              <p className="grev-player-hint">
+                Click any move, or use the arrow keys, to step through the game.
+              </p>
+            </div>
+          </div>
+        ) : null}
+
+        <MoveGrid
+          moves={moves}
+          activeIndex={activeIndex}
+          onSelect={setActiveIndex}
+        />
       </div>
 
       <div className="grev-block">
@@ -200,7 +340,7 @@ export default function PostGameReview({
                   </span>
                 </div>
 
-                <p className="grev-moment-copy">{ANNOTATION[move.moveClass]}</p>
+                <p className="grev-moment-copy">{MOMENT_COPY[move.moveClass]}</p>
 
                 {move.bestSan ? (
                   <p className="grev-moment-best">
@@ -221,7 +361,7 @@ export default function PostGameReview({
                   <button
                     type="button"
                     className="text-button grev-retry"
-                    onClick={() => onRetry(toFinding(move))}
+                    onClick={() => onRetry(move.moveIndex)}
                   >
                     Retry from here
                   </button>
